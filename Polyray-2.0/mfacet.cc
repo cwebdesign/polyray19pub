@@ -19,7 +19,18 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 */
 #include "defs3.h"
 #include "vector.h"
+#include "shade.h"
 #include "mfacet.h"
+
+using namespace openpolyray;
+
+
+
+inline Flt compute_nh_safe(NuVec V, NuVec L, NuVec N) {
+    NuVec VH = NuVecH(V, L);
+    Flt nh = VecDot(N, VH);
+    return (nh < 0.0) ? 0.0 : nh;
+}
 
 //! Initialize Phong Distribution Parameter
 /*!
@@ -30,7 +41,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 float D_Phong_Init(Flt beta)
 {
    if (beta <= 0.0) return FLT_MAX;
-   if (beta >= PYM_PI_4) return 0.0;
+   if (beta >= py::PYM_PI_4) return 0.0;
    return -(log(2.0) / log(cos(2.0 * beta)));
 }
 
@@ -43,15 +54,33 @@ float D_Phong_Init(Flt beta)
       \param Ns Phong exponent (roughness parameter)
       \return Distribution value (0 to 1), or 0 if reflection direction is invalid
 */
-float D_Phong(Vec N, Vec L, Vec V, Flt Ns)
+float D_Phong(NuVec N, NuVec L, NuVec V, Flt Ns)
 {
-   Vec VN;
    Flt RvL;
 
-   SpecularDirection(V, N, VN);
+   NuVec VN=NuSpecularDirection(V, N);
    RvL = VecDot(VN, L);
    if (RvL < 0.0) return 0.0;
    return pow(RvL, Ns);
+}
+
+float D_Phong_Improved(NuVec N, NuVec L, NuVec V, Flt Ns)
+{
+    // 1. Efficient inline reflection: R = 2 * (N . V) * N - V
+    Flt NdV = VecDot(N, V);
+    if (NdV <= 0.0) return 0.0; // View vector is behind the surface
+
+    NuVec R;
+    R[0] = 2.0 * NdV * N[0] - V[0];
+    R[1] = 2.0 * NdV * N[1] - V[1];
+    R[2] = 2.0 * NdV * N[2] - V[2];
+
+    // 2. Compute dot product between Reflection and Light
+    Flt RdL = VecDot(R, L);
+    // 3. Clamping to prevent negative highlights
+    if (RdL < 0.0) return 0.0;
+
+    return pow(RdL, Ns);
 }
 
 //! Initialize Blinn Distribution Parameter
@@ -63,7 +92,7 @@ float D_Phong(Vec N, Vec L, Vec V, Flt Ns)
 float D_Blinn_Init(Flt beta)
 {
    if (beta <= 0.0) return FLT_MAX;
-   if (beta >= PYM_PI_2) return 0.0;
+   if (beta >= py::PYM_PI_2) return 0.0;
    return -(log(2.0) / log(cos(beta)));
 }
 
@@ -77,13 +106,10 @@ float D_Blinn_Init(Flt beta)
       \param Ns Blinn exponent (roughness parameter)
       \return Distribution value (0 to 1), or 0 if normal is invalid
 */
-float D_Blinn(Vec N, Vec L, Vec V, Flt Ns)
+float D_Blinn(NuVec N, NuVec L, NuVec V, Flt Ns)
 {
-   Vec VH;
-   Flt NH;
-   VecH(V,L,VH);
-   NH = VecDot(N, VH);
-   if (NH < 0.0) return 0.0;
+   auto NH = compute_nh_safe(V, L, N);
+   if (NH <= 0.0) return 0.0;
    return pow(NH, Ns);
 }
 
@@ -93,8 +119,7 @@ float D_Blinn(Vec N, Vec L, Vec V, Flt Ns)
       \param beta Roughness angle in radians
       \return Gaussian roughness parameter (C1), or FLT_MAX if beta <= 0
 */
-float
-D_Gaussian_Init(Flt beta)
+float D_Gaussian_Init(Flt beta)
 {
    if (beta <= 0.0) return FLT_MAX;
    return sqrt(log(2.0)) / beta;
@@ -109,16 +134,12 @@ D_Gaussian_Init(Flt beta)
       \param C1 Gaussian roughness parameter
       \return Distribution value based on Gaussian falloff from the reflection direction
 */
-float
-D_Gaussian(Vec N, Vec L, Vec V, Flt C1)
+float D_Gaussian(NuVec N, NuVec L, NuVec V, Flt C1)
 {
-   Vec VH;
-   Flt NH, temp;
-   VecH(V,L,VH);
-   NH = VecDot(N, VH);
-   if (NH < 0.0) return 0.0;
-   temp = acos(NH) * C1;
-   return exp(-(temp * temp));
+   auto NH = compute_nh_safe(V, L, N);
+   if (NH <= 0.0) return 0.0;
+   Flt temp = std::acos(NH) * C1;
+   return std::exp(-(temp * temp));
 }
 
 //! Initialize Reitz Distribution Parameter
@@ -127,8 +148,7 @@ D_Gaussian(Vec N, Vec L, Vec V, Flt C1)
       \param beta Roughness angle in radians
       \return Reitz roughness parameter (C2_2), or 0 if beta <= 0
 */
-float
-D_Reitz_Init(Flt beta)
+float D_Reitz_Init(Flt beta)
 {
    Flt cos_beta;
    if (beta <= 0.0) return 0.0;
@@ -145,15 +165,11 @@ D_Reitz_Init(Flt beta)
       \param C2_2 Reitz roughness parameter squared
       \return Distribution value based on Reitz formula
 */
-float
-D_Reitz(Vec N, Vec L, Vec V, Flt C2_2)
+float D_Reitz(NuVec N, NuVec L, NuVec V, Flt C2_2)
 {
-   Vec VH;
-   Flt NH, temp;
-   VecH(V,L,VH);
-   NH = VecDot(N, VH);
-   if (NH < 0.0) return 0.0;
-   temp = C2_2 / ((NH * NH * (C2_2 - 1.0)) + 1.0);
+   auto NH = compute_nh_safe(V, L, N);
+   if (NH <= 0.0) return 0.0;
+   Flt temp = C2_2 / ((NH * NH * (C2_2 - 1.0)) + 1.0);
    return temp * temp;
 }
 
@@ -163,12 +179,11 @@ D_Reitz(Vec N, Vec L, Vec V, Flt C2_2)
       \param beta Roughness angle in radians
       \return Cook-Torrance roughness parameter (m_2), or 0 if beta <= 0, FLT_MAX if beta >= pi/2
 */
-float
-D_Cook_Init(Flt beta)
+float D_Cook_Init(Flt beta)
 {
    Flt tan_beta;
    if (beta <= 0.0) return 0.0f;
-   if (beta >= PYM_PI_2) return FLT_MAX;
+   if (beta >= py::PYM_PI_2) return FLT_MAX;
    tan_beta = tan(beta);
    return -(tan_beta * tan_beta) / log(pow(cos(beta), 4.0) / 2.0);
 }
@@ -183,14 +198,10 @@ D_Cook_Init(Flt beta)
       \param m_2 Cook-Torrance roughness parameter squared
       \return Distribution value based on Cook-Torrance formula, or 0 if reflection is invalid
 */
-float
-D_Cook(Vec N, Vec L, Vec V, Flt m_2)
+float D_Cook(NuVec N, NuVec L, NuVec V, Flt m_2)
 {
-   Vec VH;
-   Flt NH, temp;
-   VecH(V,L,VH);
-   NH = VecDot(N, VH);
-   if (NH < 0.0) return 0.0;
-   temp = -(1.0 - NH * NH) / (NH * NH * m_2);
-   return exp(temp) / (4.0 * PYM_PI * m_2 * pow(NH, 4.0));
+   auto NH = compute_nh_safe(V, L, N);
+   if (NH <= 0.0) return 0.0;
+   Flt temp = -(1.0 - NH * NH) / (NH * NH * m_2);
+   return exp(temp) / (4.0 * py::PYM_PI * m_2 * pow(NH, 4.0));
 }
