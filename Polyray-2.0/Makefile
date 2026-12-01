@@ -15,15 +15,15 @@ O1  = alight.$(OBJ) bezier.$(OBJ) blob.$(OBJ) bound.$(OBJ) box.$(OBJ)
 O2  = builder.$(OBJ) cheight.$(OBJ) colour.$(OBJ) cone.$(OBJ) csg.$(OBJ)
 O3  = cylinder.$(OBJ) disc.$(OBJ) eval.$(OBJ) function.$(OBJ) factory.$(OBJ) glyph.$(OBJ)
 O4  = gridded.$(OBJ) height.$(OBJ) hypertex.$(OBJ) display.$(OBJ) image.$(OBJ)
-O5  = image_decoder.$(OBJ) intersec.$(OBJ) io.$(OBJ) jpeg.$(OBJ) lex.yy.$(OBJ) light.$(OBJ)
+O5  = gif.$(OBJ) image_decoder.$(OBJ) intersec.$(OBJ) io.$(OBJ) jpeg.$(OBJ) lex.yy.$(OBJ) light.$(OBJ)
 O6  = main.$(OBJ) mcube.$(OBJ) memory.$(OBJ) mfacet.$(OBJ) parabola.$(OBJ)
 O7  = parametr.$(OBJ) particle.$(OBJ) pexper.$(OBJ) pic.$(OBJ) pngread.$(OBJ)
 O8  = poly.$(OBJ) polynom.$(OBJ) psupport.$(OBJ) raw.$(OBJ) revolve.$(OBJ)
 O9  = roots.$(OBJ) scan.$(OBJ) screen.$(OBJ) shade.$(OBJ) sheight.$(OBJ)
 O10 = simplify.$(OBJ) sphere.$(OBJ) spline.$(OBJ) subdiv.$(OBJ) superq.$(OBJ)
-O11 = sweep.$(OBJ) symtab.$(OBJ) texture.$(OBJ) torus.$(OBJ) trace.$(OBJ) 
-O12 = util.$(OBJ) getopt.$(OBJ) vec2.$(OBJ) consolewin.$(OBJ) triangle.$(OBJ)
-O13 = tri.$(OBJ) vector.$(OBJ) wavefrnt.$(OBJ) polyray.tab.$(OBJ) urandomdat.$(OBJ) unixcompat.$(OBJ)
+O11 = sweep.$(OBJ) symtab.$(OBJ) symtab2.$(OBJ) texture.$(OBJ) torus.$(OBJ) 
+O12 = trace.$(OBJ) util.$(OBJ) getopt.$(OBJ) vec2.$(OBJ) consolewin.$(OBJ) 
+O13 = triangle.$(OBJ) tri.$(OBJ) vector.$(OBJ) wavefrnt.$(OBJ) polyray.tab.$(OBJ) urandomdat.$(OBJ) unixcompat.$(OBJ)
 O14 = ripple.$(OBJ) Enqueue3.$(OBJ) runtime_state.$(OBJ) lodepng.$(OBJ) polygonsplitcontext.$(OBJ)
 
 OBJS = $(O1) $(O2) $(O3) $(O4) $(O5) $(O6) $(O7) $(O8) $(O9) $(O10) $(O11) $(O12) $(O13) $(O14)
@@ -33,18 +33,17 @@ OBJS = $(O1) $(O2) $(O3) $(O4) $(O5) $(O6) $(O7) $(O8) $(O9) $(O10) $(O11) $(O12
 #
 # DEBUG_MEM=-DDEBUG_POINTERS
 
-
 #
 # Use these definitions with GNU C++
 #
 CC	=gcc
 CPP     =g++
-CFLAGS  =-Wall -c -O3 -no-pie -g -DTESTING -DDEBUG -DDEBUG_FN_CALLS -DCOMPLETE_MEMORY_DEBUG -DDEBUG_POINTERS  -Wextra -Werror=format=2 -Werror=missing-declarations -Werror=redundant-decls 
-CPPFLAGS  =-Wall -c -O3 -no-pie -DTESTING -std=c++23 -g -Iinclude/SDL3/include \
+CFLAGS  =-Wall -c -O3 -no-pie -g -DxTESTING -DxDEBUG -DixDEBUG_FN_CALLS -DxCOMPLETE_MEMORY_DEBUG -DxDEBUG_POINTERS  -Wextra -Werror=format=2 -Werror=missing-declarations -Werror=redundant-decls 
+CPPFLAGS  =-Wall -c -O3 -no-pie -DxTESTING -std=c++23 -g -Iinclude/SDL3/include \
   -Iinclude/GSL/include \
   -Iinclude \
   -Wextra -Wshadow=local -Werror=format=2  -Werror=redundant-decls -fmax-errors=3 \
-  -DDEBUG -DDEBUG_FN_CALLS -DCOMPLETE_MEMORY_DEBUG -DDEBUG_POINTERS 
+  -DxDEBUG -DxDEBUG_FN_CALLS -DxCOMPLETE_MEMORY_DEBUG -DxDEBUG_POINTERS 
 CPPMODFLAGS =-Wall -fmodules-ts -g -DDEBUG -DDEBUG_FN_CALLS -DCOMPLETE_MEMORY_DEBUG \
  -DPOLYRAY_USE_MODULES -DDEBUG_POINTERS -Iinclude/SDL3/include -Iinclude/GSL/include \
  -std=c++23 -g -c -xc++
@@ -118,17 +117,17 @@ CPPMODFLAGS =-Wall -fmodules-ts -DDEBUG -DDEBUG_FN_CALLS -DCOMPLETE_MEMORY_DEBUG
  -Iinclude \
  -std=c++23 -g -c
 # linking keg only using tip from https://9to5answer.com/libiconv-and-macos (solution 2)
-LDFLAGS= -Wl,-ld_classic -L/opt/homebrew/opt/libiconv/lib -liconv \
+LDFLAGS= -Wl,-search_paths_first -Wl,-headerpad_max_install_names -L/opt/homebrew/opt/libiconv/lib -liconv \
   -L/Users/cmeli/opt/reflex-4.2.1/lib -L/opt/homebrew/lib -L/usr/lib \
   -liconv -L/usr/local/lib -lssp -lSDL3 -lreflex -g  
 else
-ifeq ($(UNAME),  MINGW64_NT-10.0-19045)
-CPPFLAGS  =-Wall -c -O0 -no-pie -std=c++23 -DUSE_SDL -g -I/mingw64/include/SDL3/ -Iinclude/GSL/include \
+ifneq ($(filter MINGW64_NT-%,$(UNAME)),)
+CPPFLAGS  =-Wall -c -O0 -no-pie -std=c++23 -DUSE_SDL -g -I/ucrt64/include/SDL3/ -Iinclude/GSL/include \
  -Iinclude \
  -fmax-errors=1 \
  -Wextra -Wshadow=local -Werror=format=2 -Werror=missing-declarations -Werror=redundant-decls
 
-LDFLAGS=-flto -L$$HOME/lib -L/usr/local/lib -L/mingw64/lib -lreflex -Wl,--stack,267772160 -fstack-protector \
+LDFLAGS=-flto -L$$HOME/lib -L/usr/local/lib -L/ucrt64/lib -lreflex -Wl,--stack,267772160 -fstack-protector \
  -msse -mavx -fopenmp -lmingw32 -static-libgcc -static-libstdc++ \
  -lSDL3 -lssp -g 
   #-mwindows -lssp -g 
@@ -236,7 +235,9 @@ display.$(OBJ): display.cc display.h include/defs3.h io_ply.h memory.h consolewi
 
 image.$(OBJ): image.cc image.h include/defs3.h io_ply.h memory.h vector.h symtab.h eval.h runtime_state.h display_backend.h
 
-image_decoder.$(OBJ): image_decoder.cc image_decoder.h include/defs3.h image.h jpeg.h pngread.h memory.h
+gif.$(OBJ): gif.cc gif.h include/defs3.h io_ply.h memory.h
+
+image_decoder.$(OBJ): image_decoder.cc image_decoder.h include/defs3.h image.h gif.h jpeg.h pngread.h memory.h
 
 intersec.$(OBJ): intersec.cc intersec.h include/defs3.h bound.h vector.h csg.h symtab.h shade.h roots.h runtime_state.h display_backend.h
 
@@ -341,6 +342,11 @@ sweep.$(OBJ): sweep.cc sweep.h include/defs3.h scan.h io_ply.h memory.h intersec
 symtab.$(OBJ): symtab.cc symtab.h include/defs3.h particle.h bound.h glyph.h sweep.h \
   display.h memory.h util.h io_ply.h eval.h builder.h csg.h scan.h texture.h \
   display_backend.h runtime_state.h
+
+symtab2.$(OBJ): symtab2.cc symtab.h include/defs3.h particle.h bound.h glyph.h sweep.h \
+  display.h memory.h util.h io_ply.h eval.h builder.h csg.h scan.h texture.h \
+  display_backend.h runtime_state.h
+
 
 texture.$(OBJ): texture.cc texture.h include/defs3.h polyray.tab.h io_ply.h memory.h light.h builder.h eval.h mfacet.h symtab.h vector.h shade.h runtime_state.h
 
